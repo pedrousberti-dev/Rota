@@ -9,6 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="ROTA">
 <meta name="description" content="Trilha de 24 semanas para red team, com enigmas.">
 <title>ROTA</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAACc0lEQVR42u3dsY3CMBiGYceiC0qVMViA/QsWYBT6UKWLIhASsj8/zwi59/4zti9M87JuBUJUjwBBg6BB0CBoBA2CBkGDoEHQCBoEDYIGQYOgETQIGgQNggZBI2gQNAgaBA2CRtAgaBA0CBoEjaBB0CBoEDQIGkGDoEHQIGgEDYIGQYOgQdAIGgT9d6/n3U+NjKD3mEVN3JJD1HQd9FHAoqbLoM/CFTVdBf1JsKImbttO1DQf9LeRipqaNnFFLegmXW8Pyw+ylhyiJu5DoaiJ2+UQNXHbdqImbh9a1MQdrIiauJNCURN39C1q4u5yiJq4y0miJu62najZTfOybsUV0p9/MTChm5rUprWgRY2gRY2gRY1XgYla0KIWdbFtV0bY1rOlZ0I7gEHQokbQomb0F56LWtCiFrWgRY2gRY2gRY2gRS1oUYta0KJG0KJG0KIWNKIWtKgRtKgRdPG1cQi6gZhNdUGLGUFbZiBo/1Ab6eIReOGjCS1mMQtazAhazAhazIIWs5gFLWYELWaKfWgHJpjQYha0mMUsaDEjaDEjaDEzaNBiFrSYxSxoMSNoMSNoMTNI0GKmJNzlcMmImAktZmKCFjMxQYuZmKDFTEzQYiYmaDETE7SYKSn70GkHJilvM215SFQxY8nR8BQQs6Bj/rSJmepbqhB0Y6GKma4m9FmwYqbLJcdRuGImZg0tZroPeo9YzMRMaDFzZpqXdfMYMKFB0CBoEDSCBkGDoEHQIGgEDYIGQYOgQdAIGgQNggZBg6ARNAgaBA2CBkEjaBA0CBoEDYJG0CBoEDQIGkF7BAgaBA2CBkEjaBA0CBoEDYJG0NC3NzbIBSxNWqX0AAAAAElFTkSuQmCC">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -39,6 +41,18 @@ a{color:inherit}
 .pill.hot{border-color:var(--mark-dim);color:var(--mark)}
 .pill.cic{border-color:var(--cicada-dim);color:var(--cicada)}
 
+.prog{height:3px;background:var(--surface2)}
+.prog i{display:block;height:100%;background:var(--mark);transition:width .4s ease}
+details.grp{border:1px solid var(--edge);border-radius:16px;margin-bottom:9px;background:var(--surface);overflow:hidden}
+details.grp[open]{background:transparent}
+details.grp>summary{list-style:none;padding:16px;min-height:var(--tap);display:flex;align-items:center;gap:12px;font-weight:600;font-size:15.5px}
+details.grp>summary::-webkit-details-marker{display:none}
+details.grp>summary::after{content:"+";margin-left:auto;font-family:"IBM Plex Mono",monospace;color:var(--dim);font-weight:400;font-size:18px}
+details.grp[open]>summary::after{content:"−"}
+.grp-body{padding:0 16px 14px}
+.item{padding:12px 0;border-top:1px solid var(--edge)}
+.item b{display:block;font-size:15px;font-weight:600;margin-bottom:5px}
+.item p{color:var(--muted);font-size:14.5px}
 main{flex:1;padding:0 16px calc(var(--nav-h) + env(safe-area-inset-bottom) + 30px);touch-action:pan-y}
 .screen{display:none;animation:in .2s ease}
 .screen.on{display:block}
@@ -247,6 +261,24 @@ function dstr(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"
 function hoje(){ return dstr(new Date()); }
 function ontem(){ const d=new Date(); d.setDate(d.getDate()-1); return dstr(d); }
 
+function pack(){ return btoa(unescape(encodeURIComponent(JSON.stringify(estado)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
+function unpack(c){
+  let b = c.replace(/-/g,"+").replace(/_/g,"/");
+  while(b.length % 4) b += "=";
+  const o = JSON.parse(decodeURIComponent(escape(atob(b))));
+  if(!Array.isArray(o.feitas)) throw new Error("formato");
+  return o;
+}
+function mesclar(o){
+  const uni = a => Array.from(new Set(a));
+  estado.feitas  = uni((estado.feitas||[]).concat(o.feitas||[]));
+  estado.enigmas = uni((estado.enigmas||[]).concat(o.enigmas||[]));
+  estado.streak  = Math.max(estado.streak||0, o.streak||0);
+  if(o.ultimoDia && (!estado.ultimoDia || o.ultimoDia > estado.ultimoDia)) estado.ultimoDia = o.ultimoDia;
+  if(o.inicio && (!estado.inicio || o.inicio < estado.inicio)) estado.inicio = o.inicio;
+  if(o.porque && !estado.porque) estado.porque = o.porque;
+}
+
 async function carregar(){
   try{ const v = await DISCO.get(CHAVE); if(v) estado = Object.assign(estado, JSON.parse(v)); }catch(e){}
   if(!Array.isArray(estado.enigmas)) estado.enigmas = [];
@@ -373,15 +405,17 @@ function telaRota(){
     });
     h += '</div></details>';
   });
-  h += '<div class="sec"><span>Depois da Fase 1</span><span>Dos 15 aos 24</span></div>';
+  h += '<div class="sec"><span>O caminho inteiro</span><span>Dos 15 aos 24</span></div>';
+  h += '<details class="grp"><summary>As cinco fases</summary><div class="grp-body">';
   FASES.forEach(function(f){
-    h += '<div class="fase'+(f.atual?" atual":"")+'"><div class="fase-h"><span class="fase-n">'+esc(f.n)+'</span><span class="fase-w">'+esc(f.w)+'</span></div>'+
+    h += '<div class="fase'+(f.atual?" atual":"")+'" style="margin:12px 0 0"><div class="fase-h"><span class="fase-n">'+esc(f.n)+'</span><span class="fase-w">'+esc(f.w)+'</span></div>'+
      '<h4>'+esc(f.t)+'</h4><p class="obj">'+esc(f.obj)+'</p>'+
      '<div class="mini">O que fazer</div><ul class="mlist">'+f.mods.map(m=>"<li><span>"+esc(m)+"</span></li>").join("")+'</ul>'+
      '<div class="mini">Portões para avançar</div><ul class="gate">'+f.gates.map(g=>"<li><span>"+esc(g)+"</span></li>").join("")+'</ul></div>';
   });
-  h += '<div class="sec"><span>Montar qualquer fase sozinho</span><span>6 passos</span></div>'+
-   PROTOCOLO.map((r,i)=>'<div class="rule"><b>'+(i+1)+'</b><span>'+esc(r)+'</span></div>').join("");
+  h += '</div></details>';
+  h += '<details class="grp"><summary>Montar uma fase sozinho</summary><div class="grp-body">'+
+   PROTOCOLO.map((r,i)=>'<div class="rule"><b>'+(i+1)+'</b><span>'+esc(r)+'</span></div>').join("")+'</div></details>';
   return h+'</div>';
 }
 
@@ -426,40 +460,30 @@ function telaEnigma(){
     h += '</div>';
   });
 
-  h += '<div class="sec"><span>Sobre quebrar o hash</span><span>Permitido</span></div>'+
-   '<p class="lede">A resposta não está no código-fonte — está um hash dela. Sim, dá pra escrever um script que testa palavras contra esse hash em vez de resolver o enigma. Se você escrever esse script, considero resolvido: quem quebra hash por força bruta aprendeu mais que quem decifrou.</p>';
+  h += '<p class="lede" style="margin-top:22px;color:var(--dim);font-size:13.5px">No código-fonte tem o hash da resposta, não a resposta. Quebrar o hash por força bruta também vale — quem escreve esse script aprendeu mais que quem decifrou.</p>';
   return h+'</div>';
 }
 
 function telaSocorro(){
   const parado = diasParados();
+  const grupo = (titulo, itens) =>
+    '<details class="grp"><summary>'+titulo+'</summary><div class="grp-body">'+itens+'</div></details>';
+  const itens = arr => arr.map(r=>'<div class="item"><b>'+esc(r.t)+'</b><p>'+esc(r.d)+'</p></div>').join("");
+  const numeros = (arr,cls) => arr.map((r,i)=>'<div class="rule'+(cls||"")+'"><b>'+(i+1)+'</b><span>'+esc(r)+'</span></div>').join("");
+
   let h = '<div class="screen'+(aba==="socorro"?" on":"")+'" id="s-socorro">'+
    '<div class="daylabel">'+(parado>0?parado+" dias desde a última missão":"Em dia")+'</div>'+
-   '<div class="h-lead">Você vai parar em algum momento</div>'+
-   '<p class="lede">Isso não é fracasso, é estatística. O que decide tudo é o que você faz na volta.</p>';
-
-  h += '<div class="why"><div class="mini" style="margin:0">Por que comecei</div>'+
+   '<div class="h-lead">Socorro</div>'+
+   '<p class="lede">Você vai parar em algum momento. Isso não é fracasso, é estatística — o que decide tudo é o que você faz na volta.</p>'+
+   '<div class="why"><div class="mini" style="margin:0">Por que comecei</div>'+
    '<textarea id="porque" placeholder="Escreve agora, com suas palavras, por que você quer isso. Você vai reler num dia ruim.">'+esc(estado.porque||"")+'</textarea>'+
-   '<button id="salvar-porque">Salvar</button></div>';
-
-  h += '<div class="sec"><span>Regra zero — ética e lei</span><span>Antes do módulo 5</span></div>'+
-   ETICA.map((r,i)=>'<div class="rule danger"><b>'+(i+1)+'</b><span>'+esc(r)+'</span></div>').join("");
-
-  h += '<div class="sec"><span>Protocolo de retomada</span><span>Por tempo parado</span></div>';
-  RETOMADA.forEach(function(r,i){
-    const ab = (parado>=3&&i===1)||(parado>=14&&i===2)||(parado>=30&&i===3);
-    h += '<details class="dg"'+(ab?" open":"")+'><summary><span class="mod-name">'+esc(r.t)+'</span></summary><div class="dg-body">'+esc(r.d)+'</div></details>';
-  });
-
-  h += '<div class="sec"><span>Diagnóstico</span><span>Por que parei</span></div>';
-  DIAGNOSTICO.forEach(function(r){
-    h += '<details class="dg"><summary><span class="mod-name">'+esc(r.t)+'</span></summary><div class="dg-body">'+esc(r.d)+'</div></details>';
-  });
-
-  h += '<div class="sec"><span>Revisão mensal</span><span>Todo dia 1º</span></div>'+
-   REVISAO.map((r,i)=>'<div class="rule"><b>'+(i+1)+'</b><span>'+esc(r)+'</span></div>').join("")+
-   '<div class="sec"><span>As sete regras</span><span>Ao querer desistir</span></div>'+
-   REGRAS.map((r,i)=>'<div class="rule"><b>'+(i+1)+'</b><span>'+esc(r)+'</span></div>').join("");
+   '<button id="salvar-porque">Salvar</button></div>'+
+   '<div class="sec"><span>Quando travar</span><span>Abra o seu caso</span></div>'+
+   grupo((parado>=3?"⚠ ":"")+"Parei. E agora?", itens(RETOMADA))+
+   grupo("Travei em alguma coisa", itens(DIAGNOSTICO))+
+   grupo("Regra zero — ética e lei", numeros(ETICA," danger"))+
+   grupo("As sete regras", numeros(REGRAS))+
+   grupo("Revisão mensal, todo dia 1º", numeros(REVISAO));
   return h+'</div>';
 }
 
@@ -484,10 +508,11 @@ function telaVoce(){
     '<div class="stat"><b>'+estado.enigmas.length+'</b><span>de 24 enigmas</span></div>'+
     '<div class="stat"><b>'+horas+'h</b><span>acumuladas</span></div></div>'+
    '<div class="sec"><span>As 24 semanas</span><span>Semana '+atual+'</span></div><div class="grid24">'+grid+'</div>'+
-   '<div class="sec"><span>Backup</span><span>Não perder isto</span></div>'+
-   '<p class="lede">O progresso fica neste navegador. O código leva ele pra qualquer aparelho.</p>'+
-   '<button class="act" id="exp">Copiar código de backup</button>'+
-   '<button class="act" id="imp">Restaurar de um backup</button>'+
+   '<div class="sec"><span>Levar pra outro aparelho</span><span>1 toque</span></div>'+
+   '<p class="lede">O progresso fica guardado em cada aparelho separado. O link abaixo carrega o seu estado atual — manda pra você mesmo e abre no outro aparelho.</p>'+
+   '<button class="act" id="link">Copiar link de sincronização</button>'+
+   '<button class="act" id="exp">Copiar código (texto)</button>'+
+   '<button class="act" id="imp">Colar um código</button>'+
    '<button class="act danger" id="reset">Zerar todo o progresso</button></div>';
 }
 
@@ -506,6 +531,7 @@ function render(){
    '<div class="pills">'+
    '<div class="pill cic">'+IC.bug+estado.enigmas.length+'</div>'+
    '<div class="pill'+(quente?" hot":"")+'">'+IC.fogo+estado.streak+'</div></div></div>'+
+   '<div class="prog"><i style="width:'+Math.round(estado.feitas.length/TOTAL*100)+'%"></i></div>'+
    '<main id="main">'+telaHoje()+telaRota()+telaEnigma()+telaSocorro()+telaVoce()+'</main>'+navHTML();
   ligar();
 }
@@ -546,9 +572,15 @@ function ligar(){
     estado.porque = document.getElementById("porque").value;
     await salvar(); sp.textContent = "Salvo.";
   });
+  const lk = document.getElementById("link");
+  if(lk) lk.addEventListener("click",async()=>{
+    const u = location.origin + location.pathname + "#s=" + pack();
+    try{ await navigator.clipboard.writeText(u); lk.textContent="Link copiado — manda pra você mesmo"; }
+    catch(e){ prompt("Copie este link:", u); }
+  });
   const ex = document.getElementById("exp");
   if(ex) ex.addEventListener("click",async()=>{
-    const cod = btoa(unescape(encodeURIComponent(JSON.stringify(estado))));
+    const cod = pack();
     try{ await navigator.clipboard.writeText(cod); ex.textContent="Copiado — cole num bloco de notas"; }
     catch(e){ prompt("Copie e guarde este código:", cod); }
   });
@@ -643,7 +675,20 @@ function swipeAba(){
   m.addEventListener("pointercancel",()=>{ ok=false; });
 }
 
-(async function(){ await carregar(); render(); })();
+async function viaLink(){
+  const m = location.hash.match(/^#s=(.+)$/);
+  if(!m) return;
+  history.replaceState(null,"",location.pathname);
+  try{
+    const o = unpack(m[1]);
+    const n = (o.feitas||[]).length, e = (o.enigmas||[]).length;
+    if(confirm("Esse link traz "+n+" missões e "+e+" enigmas.\n\nJuntar com o progresso deste aparelho?")){
+      mesclar(o); await salvar();
+    }
+  }catch(err){ alert("Esse link de sincronização está incompleto ou quebrado."); }
+}
+
+(async function(){ await carregar(); await viaLink(); render(); })();
 </script>
 </body>
 </html>
